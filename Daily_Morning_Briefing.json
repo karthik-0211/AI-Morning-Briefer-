@@ -1,0 +1,292 @@
+{
+  "name": "Daily Morning Briefing",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "=0 7 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        256
+      ],
+      "id": "8df52b38-6c5b-4fd3-a083-16ff75eb0bff",
+      "name": "Daily 7 AM Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=17.6146&longitude=78.0833&current=temperature_2m,weathercode,windspeed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Asia/Kolkata",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1168,
+        112
+      ],
+      "id": "61744b51-646d-4b78-b1fe-2e85d2af68a3",
+      "name": "Get Weather Data"
+    },
+    {
+      "parameters": {
+        "url": "https://newsapi.org/v2/everything?q=technology&sortBy=publishedAt&pageSize=5",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "apiKey",
+              "value": "=YOUR_NEWSAPI_KEY_HERE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1168,
+        352
+      ],
+      "id": "a6fa05ab-331b-41ee-8732-5876aa496140",
+      "name": "Get Tech News"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "weather-data",
+              "name": "weatherSummary",
+              "value": "={{ $json.current.temperature_2m }}°C, Max: {{ $json.daily.temperature_2m_max[0] }}°C, Min: {{ $json.daily.temperature_2m_min[0] }}°C, Rain: {{ $json.daily.precipitation_sum[0] }}mm",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1376,
+        112
+      ],
+      "id": "fb4af05d-9750-4f80-97b7-2af0ef5b99a2",
+      "name": "Format Weather"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "tech-news-data",
+              "name": "techNews",
+              "value": "={{ $json.articles.map(article => article.title + ' - ' + article.source.name).join('\\n') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1376,
+        352
+      ],
+      "id": "e1ea0878-2aa9-4f86-8da0-b671ca5236a4",
+      "name": "Format Tech News"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1584,
+        320
+      ],
+      "id": "287ca923-279d-46c6-bb34-79ef9e31b6b3",
+      "name": "Merge All Data"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "final-message",
+              "name": "briefingHtml",
+              "value": "={{ \"<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f5f5;'><div style='background-color: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);'><h1 style='color: #FF6B35; text-align: center; margin-bottom: 30px;'>☀️ Good Morning! ☀️</h1>\" + $json.choices[0].message.content + \"<hr style='margin: 30px 0; border: none; border-top: 1px solid #eee;'/><p style='text-align: center; color: #666; font-size: 14px;'>Have a productive day! 🚀</p></div></div>\" }}",
+              "type": "string"
+            },
+            {
+              "id": "briefing-text",
+              "name": "briefingText",
+              "value": "={{ \"☀️ Good Morning! ☀️\\n\\n\" + $json.choices[0].message.content + \"\\n\\nHave a productive day! 🚀\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1968,
+        320
+      ],
+      "id": "7193016e-0442-4291-8dca-8a1d0d4d0d50",
+      "name": "Format Final Message"
+    },
+    {
+      "parameters": {
+        "sendTo": "your-email@gmail.com",
+        "subject": "=☀️ Your Daily Morning Briefing - {{ $now.format('MMMM DD') }}",
+        "message": "={{ $json.briefingHtml }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2176,
+        320
+      ],
+      "id": "2c3d63b5-42a9-4cd7-bce3-0d2c5e693a61",
+      "name": "Send Email",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "SETUP_GMAIL_OAUTH2",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const weatherSummary = $input.item.json.weatherSummary;\nconst techNews = $input.item.json.techNews;\n\ntry {\n  const response = await this.helpers.httpRequest({\n    method: 'POST',\n    url: 'https://openrouter.ai/api/v1/chat/completions',\n    headers: {\n      'Authorization': 'Bearer YOUR_OPENROUTER_API_KEY_HERE',\n      'Content-Type': 'application/json',\n      'HTTP-Referer': 'https://github.com/your-username/morning-briefing',\n      'X-Title': 'Morning Briefing Bot'\n    },\n    body: {\n      model: 'meta-llama/llama-3.2-3b-instruct:free',\n      messages: [\n        {\n          role: 'system',\n          content: 'You are a morning briefing assistant. Create a concise, friendly morning briefing in HTML format. Format tech news as bullet points using <ul> and <li> tags. Keep it brief and engaging with emojis.'\n        },\n        {\n          role: 'user',\n          content: `Create a morning briefing with:\\n\\n🌤️ WEATHER:\\n${weatherSummary}\\n\\n📱 TECH NEWS (format as HTML bullet list):\\n${techNews}\\n\\nSummarize weather in 1-2 lines. Present each tech news item as a bullet point. Use HTML formatting with proper lists.`\n        }\n      ]\n    },\n    json: true\n  });\n\n  return { json: response };\n} catch (error) {\n  // Fallback with bullet points\n  const newsItems = techNews.split('\\n').filter(item => item.trim());\n  const newsBullets = newsItems.map(item => `<li>${item}</li>`).join('');\n  \n  return { \n    json: {\n      choices: [{\n        message: {\n          content: `<h2>🌤️ Weather</h2><p>${weatherSummary}</p><h2>📱 Tech News</h2><ul>${newsBullets}</ul>`\n        }\n      }]\n    }\n  };\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        320
+      ],
+      "id": "a2241227-a264-437f-94fb-8e4817f08dfe",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily 7 AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Weather Data",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Tech News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Weather Data": {
+      "main": [
+        [
+          {
+            "node": "Format Weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Tech News": {
+      "main": [
+        [
+          {
+            "node": "Format Tech News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Weather": {
+      "main": [
+        [
+          {
+            "node": "Merge All Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Tech News": {
+      "main": [
+        [
+          {
+            "node": "Merge All Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge All Data": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Final Message": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Format Final Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
